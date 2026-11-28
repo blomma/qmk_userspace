@@ -25,3 +25,7 @@
 #define RGB_MATRIX_DEFAULT_SPD 10
 
 #define SPLIT_LAYER_STATE_ENABLE
+
+// The icons on the layer screen: LAYER_ICONS_INTERFACE, LAYER_ICONS_WEATHER
+// or LAYER_ICONS_SPACE. make_icons.py draws them into layer_icons.h.
+#define LAYER_ICONS LAYER_ICONS_INTERFACE

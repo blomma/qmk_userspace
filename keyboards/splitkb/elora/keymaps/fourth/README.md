@@ -27,15 +27,22 @@ that never stops moving would keep the display on for good. Once the keyboard
 has been idle for `OLED_TIMEOUT`, the plant stops and turns the display off
 itself.
 
-The other half shows the current layer and the host selected with `XP_MODE`
-(`Win` or `Mac`). On the SETTING layer it also shows the RGB mode (`MM`),
-brightness (`MV`) and speed (`MS`). The layer name is stacked a capital letter
-per row down the left side, in the same large Retron2000 font as on the
-Halcyon displays. A name too long to stack in it, such as SETTING, uses the
-small font at twice the size.
+The other half shows an icon for the current layer at the top and the host
+selected with `XP_MODE` (`Win` or `Mac`) in the bottom right corner. On the
+SETTING layer it also shows the RGB mode (`MM`), brightness (`MV`) and speed
+(`MS`) under the icon.
 
-The large font lives in `big_font.h`, generated from the Halcyon font by
-`make_font.py`. Run `python3 make_font.py` in this directory to regenerate it.
+The icons come in three themes, picked with `LAYER_ICONS` in `config.h`:
+
+| Theme                   | BASE     | SYM           | NAV        | GAME    | SETTING   |
+| ----------------------- | -------- | ------------- | ---------- | ------- | --------- |
+| `LAYER_ICONS_INTERFACE` | keyboard | `{*}`         | arrow keys | gamepad | sliders   |
+| `LAYER_ICONS_WEATHER`   | sun      | moon, stars   | wind       | storm   | snowflake |
+| `LAYER_ICONS_SPACE`     | planet   | constellation | rocket     | UFO     | satellite |
+
+`make_icons.py` draws the icons from geometric shapes into `layer_icons.h`.
+Run `python3 make_icons.py` in this directory to regenerate it after changing
+an icon, or `python3 make_icons.py --preview icons.png` to see them all.
 
 Pressing `QK_BOOT` replaces the plant with `Boot`, which stays on the display
 while the keyboard is in the bootloader.

@@ -1,9 +1,8 @@
 #include QMK_KEYBOARD_H
-#include <ctype.h>
 #include <stdio.h>
 #include <string.h>
 #include "cross_platform.h"
-#include "big_font.h"
+#include "layer_icons.h"
 #include "canvas.h"
 #include "layers.h"
 #include "plant.h"
@@ -15,29 +14,26 @@
 // The half plugged into USB shows a plant that grows as you type, the other
 // half shows the layer screen.
 
-// The layer name is stacked a letter per row in a column down the left side,
-// centred on STACK_X. Every name starts STACK_MARGIN pixels from the top and
-// has to end at least as far from the bottom to use the big font. This is the
-// same margin the text in the bottom right corner keeps to the edges.
-#define STACK_X 13
-#define STACK_MARGIN 3
+// The layer's icon sits centred at the top, as far from the top as from the
+// sides
+#define ICON_X ((SCREEN_WIDTH - LAYER_ICON_SIZE) / 2)
+#define ICON_TOP ICON_X
 
-// Text in the 6x8 font sits in the bottom right corner, the RGB readout
-// centred down the right side. TEXT_MARGIN is the space to the edges: the
+// Text in the 6x8 font: the host sits in the bottom right corner, the RGB
+// readout centred under the icon. TEXT_MARGIN is the space to the edges: the
 // font leaves its own last column and row blank, which adds one more pixel.
 #define TEXT_MARGIN 2
 #define RGB_LINES 3
 #define RGB_CHARS 6
 #define RGB_LINE_PITCH 12
-#define RGB_X (SCREEN_WIDTH - TEXT_MARGIN - RGB_CHARS * OLED_FONT_WIDTH)
-#define RGB_TOP \
-    ((SCREEN_HEIGHT - (RGB_LINES - 1) * RGB_LINE_PITCH - OLED_FONT_HEIGHT) / 2)
+#define RGB_HEIGHT ((RGB_LINES - 1) * RGB_LINE_PITCH + OLED_FONT_HEIGHT)
+#define RGB_X ((SCREEN_WIDTH - RGB_CHARS * OLED_FONT_WIDTH) / 2)
 #define HOST_TOP (SCREEN_HEIGHT - TEXT_MARGIN - OLED_FONT_HEIGHT)
-_Static_assert(STACK_X + (BIG_FONT_MAX_WIDTH + 1) / 2 < RGB_X,
-               "the layer name overlaps the RGB readout");
-_Static_assert(RGB_TOP + (RGB_LINES - 1) * RGB_LINE_PITCH + OLED_FONT_HEIGHT <=
-                   HOST_TOP,
-               "the RGB readout overlaps the host");
+#define ICON_BOTTOM (ICON_TOP + LAYER_ICON_SIZE)
+#define RGB_TOP (ICON_BOTTOM + (HOST_TOP - ICON_BOTTOM - RGB_HEIGHT) / 2)
+_Static_assert(LAYER_ICON_SIZE <= SCREEN_WIDTH, "the icon is wider than the screen");
+_Static_assert(ICON_BOTTOM < RGB_TOP, "the RGB readout overlaps the icon");
+_Static_assert(RGB_TOP + RGB_HEIGHT <= HOST_TOP, "the RGB readout overlaps the host");
 
 static const char *boot = "Boot";
 
@@ -53,13 +49,11 @@ static void write_centered(uint8_t line, const char *str) {
     oled_write_ln(str, false);
 }
 
-// Lights a column of scale by scale blocks, bit n of bits at block row n
-static void draw_column(int16_t x, int16_t top, uint32_t bits, uint8_t scale) {
-    for (int16_t y = top; bits != 0; y += scale, bits >>= 1) {
+// Lights a column of pixels, bit n of bits at row top + n
+static void draw_column(int16_t x, int16_t top, uint8_t bits) {
+    for (int16_t y = top; bits != 0; y++, bits >>= 1) {
         if (bits & 1) {
-            for (uint8_t i = 0; i < scale * scale; i++) {
-                canvas_set_pixel(x + i % scale, y + i / scale, true);
-            }
+            canvas_set_pixel(x, y, true);
         }
     }
 }
@@ -79,126 +73,30 @@ static void draw_text(int16_t x, int16_t top, const char *str) {
     for (const char *c = str; *c != '\0'; c++, x += OLED_FONT_WIDTH) {
         const uint8_t *glyph = small_glyph(*c);
         for (uint8_t i = 0; glyph != NULL && i < OLED_FONT_WIDTH; i++) {
-            draw_column(x + i, top, pgm_read_byte(&glyph[i]), 1);
+            draw_column(x + i, top, pgm_read_byte(&glyph[i]));
         }
     }
 }
 
-// A font the layer name can be stacked in. Its letters are capitals of one
-// height, each centred on the stack on its own, so a glyph's width is that of
-// its ink.
-typedef struct {
-    uint8_t height;
-    // Blank rows between two letters
-    uint8_t gap;
-    uint8_t (*width)(char c);
-    void (*draw)(char c, int16_t left, int16_t top);
-} stack_font_t;
-
-// Retron2000, the font on the Halcyon displays. Characters it doesn't have
-// show as '?'.
-static uint8_t big_glyph(char c) {
-    c = toupper((unsigned char)c);
-    if (c < BIG_FONT_FIRST || c > BIG_FONT_LAST) {
-        c = '?';
-    }
-    return c - BIG_FONT_FIRST;
-}
-
-static uint8_t big_width(char c) {
-    const uint8_t glyph = big_glyph(c);
-    return pgm_read_word(&big_font_offsets[glyph + 1]) -
-           pgm_read_word(&big_font_offsets[glyph]);
-}
-
-static void big_draw(char c, int16_t left, int16_t top) {
-    const uint8_t  glyph = big_glyph(c);
-    const uint16_t end   = pgm_read_word(&big_font_offsets[glyph + 1]);
-    for (uint16_t i = pgm_read_word(&big_font_offsets[glyph]); i < end; i++) {
-        draw_column(left++, top, pgm_read_dword(&big_font_columns[i]), 1);
-    }
-}
-
-static const stack_font_t big_font = {
-    .height = BIG_FONT_HEIGHT,
-    .gap    = 4,
-    .width  = big_width,
-    .draw   = big_draw,
-};
-
-// The 6x8 font at twice the size, for names too long to stack in the big
-// font. Its capitals leave the bottom row blank.
-#define DOUBLE_SCALE 2
-
-// First and last inked column of the 6x8 glyph for c. Returns false for a
-// blank glyph or a character the font doesn't have.
-static bool small_glyph_ink(char c, const uint8_t **glyph, uint8_t *first,
-                            uint8_t *last) {
-    *glyph = small_glyph(toupper((unsigned char)c));
-    if (*glyph == NULL) {
-        return false;
-    }
-    bool inked = false;
-    for (uint8_t i = 0; i < OLED_FONT_WIDTH; i++) {
-        if (pgm_read_byte(&(*glyph)[i]) != 0) {
-            if (!inked) {
-                *first = i;
-            }
-            *last = i;
-            inked = true;
-        }
-    }
-    return inked;
-}
-
-static uint8_t double_width(char c) {
-    const uint8_t *glyph;
-    uint8_t        first, last;
-    if (!small_glyph_ink(c, &glyph, &first, &last)) {
-        return 0;
-    }
-    return (last - first + 1) * DOUBLE_SCALE;
-}
-
-static void double_draw(char c, int16_t left, int16_t top) {
-    const uint8_t *glyph;
-    uint8_t        first, last;
-    if (!small_glyph_ink(c, &glyph, &first, &last)) {
+// Draws the icon for layer with its top left corner at (left, top). A layer
+// without an icon shows a '?' in its place.
+static void draw_icon(uint8_t layer, int16_t left, int16_t top) {
+    if (layer >= LAYER_COUNT) {
+        draw_text(left + (LAYER_ICON_SIZE - OLED_FONT_WIDTH) / 2,
+                  top + (LAYER_ICON_SIZE - OLED_FONT_HEIGHT) / 2, "?");
         return;
     }
-    for (uint8_t i = first; i <= last; i++, left += DOUBLE_SCALE) {
-        draw_column(left, top, pgm_read_byte(&glyph[i]), DOUBLE_SCALE);
-    }
-}
 
-static const stack_font_t double_font = {
-    .height = (OLED_FONT_HEIGHT - 1) * DOUBLE_SCALE,
-    .gap    = 3,
-    .width  = double_width,
-    .draw   = double_draw,
-};
-
-static uint16_t stack_height(const stack_font_t *font, size_t letters) {
-    if (letters == 0) {
-        return 0;
-    }
-    return letters * font->height + (letters - 1) * font->gap;
-}
-
-// Stacks name down the left side from the top, in the big font if it fits
-// and at double size otherwise. A name too long even for that is cut off at
-// the bottom.
-static void draw_stacked(const char *name) {
-    const size_t        letters = strlen(name);
-    const stack_font_t *font    = &big_font;
-    if (stack_height(font, letters) > SCREEN_HEIGHT - 2 * STACK_MARGIN) {
-        font = &double_font;
-    }
-
-    int16_t top = STACK_MARGIN;
-    for (const char *c = name; *c != '\0' && top < SCREEN_HEIGHT; c++) {
-        font->draw(*c, STACK_X - font->width(*c) / 2, top);
-        top += font->height + font->gap;
+    const uint8_t *row = layer_icons[layer];
+    for (uint8_t y = 0; y < LAYER_ICON_SIZE; y++) {
+        for (uint8_t x = 0; x < LAYER_ICON_SIZE; x += 8) {
+            const uint8_t bits = pgm_read_byte(row++);
+            for (uint8_t b = 0; b < 8; b++) {
+                if (bits & (0x80 >> b)) {
+                    canvas_set_pixel(left + x + b, top + y, true);
+                }
+            }
+        }
     }
 }
 
@@ -207,7 +105,7 @@ static void render_layer_screen(void) {
 
     canvas_clear();
 
-    draw_stacked(layer < LAYER_COUNT ? layer_name(layer) : "?");
+    draw_icon(layer, ICON_X, ICON_TOP);
 
     if (layer == SETTING) {
         const char   *labels[RGB_LINES] = {"MM:", "MV:", "MS:"};
