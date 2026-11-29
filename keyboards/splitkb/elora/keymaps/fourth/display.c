@@ -16,7 +16,7 @@
 
 // The layer's icon sits centred at the top, as far from the top as from the
 // sides
-#define ICON_X ((SCREEN_WIDTH - LAYER_ICON_SIZE) / 2)
+#define ICON_X ((SCREEN_WIDTH - LAYER_ICON_WIDTH) / 2)
 #define ICON_TOP ICON_X
 
 // Text in the 6x8 font: the host sits in the bottom right corner, the RGB
@@ -29,9 +29,9 @@
 #define RGB_HEIGHT ((RGB_LINES - 1) * RGB_LINE_PITCH + OLED_FONT_HEIGHT)
 #define RGB_X ((SCREEN_WIDTH - RGB_CHARS * OLED_FONT_WIDTH) / 2)
 #define HOST_TOP (SCREEN_HEIGHT - TEXT_MARGIN - OLED_FONT_HEIGHT)
-#define ICON_BOTTOM (ICON_TOP + LAYER_ICON_SIZE)
+#define ICON_BOTTOM (ICON_TOP + LAYER_ICON_HEIGHT)
 #define RGB_TOP (ICON_BOTTOM + (HOST_TOP - ICON_BOTTOM - RGB_HEIGHT) / 2)
-_Static_assert(LAYER_ICON_SIZE <= SCREEN_WIDTH, "the icon is wider than the screen");
+_Static_assert(LAYER_ICON_WIDTH <= SCREEN_WIDTH, "the icon is wider than the screen");
 _Static_assert(ICON_BOTTOM < RGB_TOP, "the RGB readout overlaps the icon");
 _Static_assert(RGB_TOP + RGB_HEIGHT <= HOST_TOP, "the RGB readout overlaps the host");
 
@@ -82,14 +82,14 @@ static void draw_text(int16_t x, int16_t top, const char *str) {
 // without an icon shows a '?' in its place.
 static void draw_icon(uint8_t layer, int16_t left, int16_t top) {
     if (layer >= LAYER_COUNT) {
-        draw_text(left + (LAYER_ICON_SIZE - OLED_FONT_WIDTH) / 2,
-                  top + (LAYER_ICON_SIZE - OLED_FONT_HEIGHT) / 2, "?");
+        draw_text(left + (LAYER_ICON_WIDTH - OLED_FONT_WIDTH) / 2,
+                  top + (LAYER_ICON_HEIGHT - OLED_FONT_HEIGHT) / 2, "?");
         return;
     }
 
     const uint8_t *row = layer_icons[layer];
-    for (uint8_t y = 0; y < LAYER_ICON_SIZE; y++) {
-        for (uint8_t x = 0; x < LAYER_ICON_SIZE; x += 8) {
+    for (uint8_t y = 0; y < LAYER_ICON_HEIGHT; y++) {
+        for (uint8_t x = 0; x < LAYER_ICON_WIDTH; x += 8) {
             const uint8_t bits = pgm_read_byte(row++);
             for (uint8_t b = 0; b < 8; b++) {
                 if (bits & (0x80 >> b)) {

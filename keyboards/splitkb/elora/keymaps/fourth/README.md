@@ -40,9 +40,12 @@ The icons come in three themes, picked with `LAYER_ICONS` in `config.h`:
 | `LAYER_ICONS_WEATHER`   | sun      | moon, stars   | wind       | storm   | snowflake |
 | `LAYER_ICONS_SPACE`     | planet   | constellation | rocket     | UFO     | satellite |
 
-`make_icons.py` draws the icons from geometric shapes into `layer_icons.h`.
-Run `python3 make_icons.py` in this directory to regenerate it after changing
-an icon, or `python3 make_icons.py --preview icons.png` to see them all.
+Each icon is a 48×48 picture in `icons/<theme>/<layer>.png`, such as
+`icons/interface/base.png`. To change one, open it in any pixel editor (white
+pixels are lit, transparent or black ones are off), save it as a PNG of the
+same size, then run `python3 make_icons.py` in this directory to regenerate
+`layer_icons.h`. Run it with `--preview icons.png` to see all the icons in one
+picture. Every layer of every theme needs its picture.
 
 Pressing `QK_BOOT` replaces the plant with `Boot`, which stays on the display
 while the keyboard is in the bootloader.
