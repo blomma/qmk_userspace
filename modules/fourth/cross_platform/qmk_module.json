@@ -6,10 +6,10 @@
         "tap_dance": true
     },
     "keycodes": [
-        { "key": "XP_LCBR" },
-        { "key": "XP_RCBR" },
-        { "key": "XP_BSLS" },
-        { "key": "XP_PIPE" },
-        { "key": "XP_MODE" }
+        { "key": "XP_LCBR", "label": "{" },
+        { "key": "XP_RCBR", "label": "}" },
+        { "key": "XP_BSLS", "label": "\\" },
+        { "key": "XP_PIPE", "label": "|" },
+        { "key": "XP_MODE", "label": "mac/win" }
     ]
 }

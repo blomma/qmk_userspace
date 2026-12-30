@@ -1,4 +1,8 @@
-#!/usr/bin/env python3
+#!/usr/bin/env -S uv run --script
+# /// script
+# requires-python = ">=3.11"
+# dependencies = []
+# ///
 """Generates compile_commands.json for every build target in qmk.json.
 
 `qmk compile --compiledb` writes a database for a single keyboard and keymap,
@@ -10,7 +14,7 @@ Each `qmk compile --compiledb` starts by deleting the whole .build folder,
 which holds headers the database points at, so all targets are compiled again
 at the end to put them back.
 
-Usage: python3 compiledb.py
+Usage: ./compiledb.py    (or: uv run compiledb.py)
 """
 
 import json

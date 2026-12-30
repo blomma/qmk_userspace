@@ -3,6 +3,13 @@
 Swedish layout for an Elora rev1 with OLED displays, used on both Windows and
 macOS. The layout is the same as the Halcyon Elora `fourth` keymap.
 
+## Layout
+
+[`keymap.md`](keymap.md) and [`keymap.pdf`](keymap.pdf) show every layer. After
+changing the keymap, run [`./draw_keymaps.py`](../../../../../draw_keymaps.py) in the
+root of this repository to draw them again. It does so for every keymap in
+`qmk.json`.
+
 ## Building
 
 ```sh

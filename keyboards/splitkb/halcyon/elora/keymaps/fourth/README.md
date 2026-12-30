@@ -3,6 +3,13 @@
 Swedish layout for a Halcyon Elora rev2 with TFT display modules, used on both
 Windows and macOS.
 
+## Layout
+
+[`keymap.md`](keymap.md) and [`keymap.pdf`](keymap.pdf) show every layer. After
+changing the keymap, run [`./draw_keymaps.py`](../../../../../../draw_keymaps.py) in the
+root of this repository to draw them again. It does so for every keymap in
+`qmk.json`.
+
 ## Building
 
 ```sh
